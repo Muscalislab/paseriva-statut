@@ -1,0 +1,6 @@
+# URL publique | code HTTP attendu
+https://paseriva.fr/ 200
+https://paseriva.fr/conditions-generales-de-vente/ 200
+https://paseriva.fr/remboursement/ 200
+https://incontournable.paseriva.fr/up 200
+https://recette.paseriva.fr/up 200

@@ -1,0 +1,58 @@
+name: statut
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      simuler_panne:
+        description: "Ajoute une URL volontairement en échec (test de l'alerte)"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: statut
+  cancel-in-progress: false
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contrôles HTTP et TLS
+        id: check
+        run: |
+          cp urls.txt liste.txt
+          if [ "${{ inputs.simuler_panne }}" = "true" ]; then echo "https://paseriva.fr/test-alerte-inexistant/ 200" >> liste.txt; fi
+          set +e; ./check.sh liste.txt; echo "rc=$?" >> "$GITHUB_OUTPUT"
+      - name: Ouvrir ou compléter l'alerte
+        if: steps.check.outputs.rc != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh issue list --label alerte --state open --json number -q '.[0].number')
+          body="$(cat rapport.md)"$'\n\n'"Exécution : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ -z "$n" ]; then
+            gh label create alerte --color B60205 2>/dev/null || true
+            gh issue create --title "Alerte : service Paseriva en échec" --label alerte --body "$body"
+          else
+            gh issue comment "$n" --body "$body"
+          fi
+          exit 1
+      - name: Clore l'alerte si rétabli
+        if: steps.check.outputs.rc == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --label alerte --state open --json number -q '.[].number'); do
+            gh issue close "$n" --comment "Rétabli : $(date -u '+%Y-%m-%d %H:%M UTC')"$'\n\n'"$(cat rapport.md)"
+          done
+      - name: Activité mensuelle (évite la désactivation après 60 jours)
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(date -u +%d%H%M)" \< "010015" ]; then
+            date -u +%F > .keepalive
+            git config user.name github-actions[bot]; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git add .keepalive && git commit -m "chore: activité mensuelle" && git push
+          fi
