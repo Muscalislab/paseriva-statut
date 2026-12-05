@@ -32,7 +32,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           n=$(gh issue list --label alerte --state open --json number -q '.[0].number')
-          body="$(cat rapport.md)"$'\n\n'"Exécution : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          body="@${{ github.repository_owner }} alerte Paseriva."$'\n\n'"$(cat rapport.md)"$'\n\n'"Exécution : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           if [ -z "$n" ]; then
             gh label create alerte --color B60205 2>/dev/null || true
             gh issue create --title "Alerte : service Paseriva en échec" --label alerte --body "$body"
